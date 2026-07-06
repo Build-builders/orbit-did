@@ -1,0 +1,31 @@
+{
+  "name": "orbit-did-api",
+  "version": "0.1.0",
+  "description": "Standalone HTTP resolver for did:stellar. Serves the DIF Universal Resolver endpoint plus lifecycle endpoints. No auth, trust-minimised.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "./dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@acta-team/orbit-did": "workspace:*",
+    "express": "^4.19.0",
+    "swagger-ui-express": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.0",
+    "@types/supertest": "^6.0.0",
+    "@types/swagger-ui-express": "^4.1.0",
+    "supertest": "^7.0.0",
+    "tsx": "^4.16.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.0.0"
+  }
+}
