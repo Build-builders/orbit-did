@@ -21,6 +21,11 @@ export enum DidErrorCode {
   NOT_CONTROLLER = "notController",
   ALREADY_DEACTIVATED = "alreadyDeactivated",
   VERSION_CONFLICT = "versionConflict",
+
+  // Proof-of-control (see proof-of-control.ts) — not contract errors, these
+  // are raised entirely SDK-side while checking a signed auth challenge.
+  CHALLENGE_EXPIRED = "challengeExpired",
+  INVALID_SIGNATURE = "invalidSignature",
 }
 
 /**
@@ -48,6 +53,8 @@ const HTTP_STATUS_MAP: Record<DidErrorCode, number> = {
   [DidErrorCode.NOT_CONTROLLER]: 403,
   [DidErrorCode.ALREADY_DEACTIVATED]: 410,
   [DidErrorCode.VERSION_CONFLICT]: 409,
+  [DidErrorCode.CHALLENGE_EXPIRED]: 401,
+  [DidErrorCode.INVALID_SIGNATURE]: 401,
 };
 
 export class DidStellarError extends Error {

@@ -125,6 +125,55 @@ All `prepare*`/`submitTransaction` options additionally accept `rpcUrl?`,
 `registryContractId?`, and (prepare-only) `fee?` (base fee in stroops,
 before Soroban resource fees; defaults to `BASE_FEE`).
 
+## Proof of control
+
+See `docs/method/did-stellar-method.md` §5 for the full protocol and its
+statelessness caveat (no nonce-replay tracking).
+
+### `createAuthenticationChallenge(did, options?): AuthenticationChallenge`
+
+```ts
+const challenge = createAuthenticationChallenge(did, {
+  domain: "example.com", // optional — binds the challenge to a relying party
+  ttlSeconds: 300, // optional, defaults to 300
+});
+// { did, nonce, issuedAt, expiresAt, domain? }
+```
+
+Doesn't touch the network — the DID doesn't need to exist yet.
+
+### `encodeChallenge(challenge): Buffer`
+
+The canonical, domain-separated byte encoding of a challenge — this is
+what actually gets signed, not the JSON form. Deterministic for identical
+challenge values.
+
+### `signAuthenticationChallenge(challenge, secret): string`
+
+```ts
+const signature = signAuthenticationChallenge(challenge, "SABC..."); // base64
+```
+
+Reference signer for tests and example clients. A real wallet should sign
+through its own key-custody flow instead — this SDK never holds keys
+anywhere else either.
+
+### `verifyAuthenticationResponse(challenge, signatureBase64, options?): Promise<AuthenticationVerificationResult>`
+
+```ts
+const { verified, controller } = await verifyAuthenticationResponse(challenge, signature);
+// { verified: true, did, controller }
+```
+
+Resolves `did` fresh and checks the signature against its *current*
+controller. Throws `DidStellarError` — never returns a falsy result — for:
+an expired or not-yet-valid challenge (`challengeExpired`), a
+non-existent DID (`notFound`), a deactivated DID (`alreadyDeactivated`),
+or a signature that doesn't match (`invalidSignature`). Accepts the same
+`rpcUrl?`/`registryContractId?` options as `resolveDidStellar`, plus
+`maxClockSkewSeconds?` (defaults to 30) for how far `issuedAt` may be in
+the future.
+
 ## Errors
 
 ### `DidStellarError`
@@ -147,6 +196,8 @@ See `docs/reference/error-codes.md` for the full `DidErrorCode` table.
 - `ResolveDidStellarOptions` — `{ rpcUrl?, registryContractId? }`
 - `PreparedTransaction` — `{ xdr, network }`
 - `SubmitTransactionResult` — `{ status, hash, latestLedger }`
+- `AuthenticationChallenge` — `{ did, nonce, issuedAt, expiresAt, domain? }`
+- `AuthenticationVerificationResult` — `{ verified: true, did, controller }`
 
 ## Network defaults
 

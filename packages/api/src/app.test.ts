@@ -15,6 +15,7 @@ vi.mock("@acta-team/orbit-did", async (importOriginal) => {
     prepareTransferControllerTransaction: vi.fn(),
     prepareDeactivateTransaction: vi.fn(),
     submitTransaction: vi.fn(),
+    verifyAuthenticationResponse: vi.fn(),
   };
 });
 
@@ -232,6 +233,89 @@ describe("POST /1.0/submit", () => {
     const res = await request(app).post("/1.0/submit").send({ signedXdr: "FAKEXDR", network: "testnet" });
 
     expect(res.status).toBe(500);
+  });
+});
+
+describe("POST /1.0/auth/challenge", () => {
+  it("200s with a fresh challenge", async () => {
+    const res = await request(app).post("/1.0/auth/challenge").send({ did: DID });
+
+    expect(res.status).toBe(200);
+    expect(res.body.did).toBe(DID);
+    expect(typeof res.body.nonce).toBe("string");
+    expect(res.body.expiresAt - res.body.issuedAt).toBe(300);
+    expect(res.body.domain).toBeUndefined();
+  });
+
+  it("honors domain and ttlSeconds", async () => {
+    const res = await request(app)
+      .post("/1.0/auth/challenge")
+      .send({ did: DID, domain: "example.com", ttlSeconds: 60 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.domain).toBe("example.com");
+    expect(res.body.expiresAt - res.body.issuedAt).toBe(60);
+  });
+
+  it("400s when did is missing", async () => {
+    const res = await request(app).post("/1.0/auth/challenge").send({});
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("invalidDid");
+  });
+});
+
+describe("POST /1.0/auth/verify", () => {
+  const challengeBody = { did: DID, nonce: "abc", issuedAt: 1_700_000_000, expiresAt: 1_700_000_300 };
+
+  it("200s with the verification result on success", async () => {
+    vi.mocked(sdk.verifyAuthenticationResponse).mockResolvedValue({
+      verified: true,
+      did: DID,
+      controller: "GBZC6Y2Y7Q3ZQ2Y4QZJ2XZ3Z5YXZ6Z7Z2Y4QZJ2XZ3Z5YXZ6Z7Z2Y4",
+    });
+
+    const res = await request(app)
+      .post("/1.0/auth/verify")
+      .send({ ...challengeBody, signature: "FAKESIG" });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      verified: true,
+      did: DID,
+      controller: "GBZC6Y2Y7Q3ZQ2Y4QZJ2XZ3Z5YXZ6Z7Z2Y4QZJ2XZ3Z5YXZ6Z7Z2Y4",
+    });
+  });
+
+  it("400s when a required field is missing", async () => {
+    const res = await request(app).post("/1.0/auth/verify").send({ did: DID });
+    expect(res.status).toBe(400);
+    expect(sdk.verifyAuthenticationResponse).not.toHaveBeenCalled();
+  });
+
+  it("401s for an invalid signature", async () => {
+    vi.mocked(sdk.verifyAuthenticationResponse).mockRejectedValue(
+      new DidStellarError(DidErrorCode.INVALID_SIGNATURE, "Signature does not match")
+    );
+
+    const res = await request(app)
+      .post("/1.0/auth/verify")
+      .send({ ...challengeBody, signature: "BADSIG" });
+
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe("invalidSignature");
+  });
+
+  it("401s for an expired challenge", async () => {
+    vi.mocked(sdk.verifyAuthenticationResponse).mockRejectedValue(
+      new DidStellarError(DidErrorCode.CHALLENGE_EXPIRED, "Challenge has expired")
+    );
+
+    const res = await request(app)
+      .post("/1.0/auth/verify")
+      .send({ ...challengeBody, signature: "FAKESIG" });
+
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe("challengeExpired");
   });
 });
 

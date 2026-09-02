@@ -44,6 +44,21 @@ const resolver = new Resolver({ ...getResolver() });
 const result = await resolver.resolve('did:stellar:testnet:znfxngsh46vkyqu6inrx4omphi');
 ```
 
+Prove control of a DID (e.g. for a login flow), without any Stellar transaction:
+
+```ts
+import { createAuthenticationChallenge, verifyAuthenticationResponse } from '@acta-team/orbit-did';
+
+// Relying party:
+const challenge = createAuthenticationChallenge(did, { domain: 'example.com' });
+// -> send `challenge` to whoever claims to control `did`
+
+// Controller signs it with their own wallet, returns `signature` (base64)
+
+// Relying party:
+const { verified, controller } = await verifyAuthenticationResponse(challenge, signature);
+```
+
 ## Documentation
 
 | Doc | What it covers |

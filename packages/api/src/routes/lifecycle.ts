@@ -11,40 +11,9 @@ import {
   type StellarNetwork,
 } from "@acta-team/orbit-did";
 import { asyncHandler } from "../async-handler.js";
+import { requireBoolean, requireNumber, requireObject, requireString } from "../validation.js";
 
 export const lifecycleRouter: RouterType = Router();
-
-function requireString(body: Record<string, unknown>, field: string): string {
-  const value = body[field];
-  if (typeof value !== "string" || value.length === 0) {
-    throw new DidStellarError(DidErrorCode.INVALID_DID, `Missing or invalid required field "${field}"`);
-  }
-  return value;
-}
-
-function requireObject(body: Record<string, unknown>, field: string): Record<string, unknown> {
-  const value = body[field];
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new DidStellarError(DidErrorCode.INVALID_DID, `Missing or invalid required field "${field}"`);
-  }
-  return value as Record<string, unknown>;
-}
-
-function requireBoolean(body: Record<string, unknown>, field: string): boolean {
-  const value = body[field];
-  if (typeof value !== "boolean") {
-    throw new DidStellarError(DidErrorCode.INVALID_DID, `Missing or invalid required field "${field}"`);
-  }
-  return value;
-}
-
-function requireNumber(body: Record<string, unknown>, field: string): number {
-  const value = body[field];
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new DidStellarError(DidErrorCode.INVALID_DID, `Missing or invalid required field "${field}"`);
-  }
-  return value;
-}
 
 const STELLAR_NETWORKS: readonly StellarNetwork[] = ["public", "testnet", "futurenet"];
 

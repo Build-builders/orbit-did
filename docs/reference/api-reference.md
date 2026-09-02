@@ -115,6 +115,61 @@ above, once the caller has signed it) to the network.
 - **400** — malformed transaction XDR.
 - **500** — network rejected the transaction or the RPC call failed.
 
+## `POST /1.0/auth/challenge`
+
+Issues a proof-of-control challenge for a `did:stellar` identifier — see
+`docs/method/did-stellar-method.md` §5 for the full protocol. Doesn't touch
+the network; the DID doesn't need to exist yet.
+
+```jsonc
+// request
+{ "did": "did:stellar:testnet:znfxngsh46vkyqu6inrx4omphi", "domain": "example.com", "ttlSeconds": 300 }
+// response (200)
+{
+  "did": "did:stellar:testnet:znfxngsh46vkyqu6inrx4omphi",
+  "nonce": "base64url...",
+  "issuedAt": 1700000000,
+  "expiresAt": 1700000300,
+  "domain": "example.com"
+}
+```
+
+`domain` and `ttlSeconds` (defaults to 300) are both optional.
+
+- **400** — missing/malformed field.
+
+## `POST /1.0/auth/verify`
+
+Verifies a signed challenge (from the endpoint above) against the DID's
+*current* on-chain controller. The caller has the controller sign
+`encodeChallenge(challenge)` (not the raw JSON) with their Stellar secret
+key and posts the challenge fields back alongside the signature.
+
+```jsonc
+// request
+{
+  "did": "did:stellar:testnet:znfxngsh46vkyqu6inrx4omphi",
+  "nonce": "base64url...",
+  "issuedAt": 1700000000,
+  "expiresAt": 1700000300,
+  "domain": "example.com",
+  "signature": "base64 Ed25519 signature"
+}
+// response (200)
+{ "verified": true, "did": "did:stellar:testnet:znfxngsh46vkyqu6inrx4omphi", "controller": "GABC...XYZ" }
+```
+
+- **400** — missing/malformed field.
+- **401** — challenge expired/not-yet-valid (`challengeExpired`), or the
+  signature doesn't match the DID's controller (`invalidSignature`).
+- **404** — DID does not exist.
+- **410** — DID is deactivated (`alreadyDeactivated`).
+
+This endpoint is stateless like the rest of the API: it doesn't track
+consumed nonces, so a valid signature is replayable until `expiresAt`. A
+caller that needs single-use guarantees must track `(did, nonce)` pairs
+itself.
+
 ## Content negotiation
 
 Only `GET /1.0/identifiers/:did` negotiates `Accept`; everything else is

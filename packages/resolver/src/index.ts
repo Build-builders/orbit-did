@@ -10,3 +10,4 @@ export * from "./identifier.js";
 export * from "./resolve.js";
 export * from "./errors.js";
 export * from "./transactions.js";
+export * from "./proof-of-control.js";

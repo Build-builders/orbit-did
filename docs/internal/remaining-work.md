@@ -5,13 +5,28 @@ item has a `// TODO` (or equivalent doc note) at the relevant call site.
 
 ## Proof-of-control protocol
 
-No signature challenge/response flow exists. Today, "control" is only
-enforced at the Stellar transaction level (the controller must sign the
-`register`/`update`/`transfer_controller`/`deactivate` transaction itself).
-There's no way for a third party to ask "prove you control
-`did:stellar:testnet:...`" out-of-band (e.g. for login flows). Deserves its
-own design pass — likely a nonce-signing scheme keyed off the DID's
-verification method.
+Implemented: `createAuthenticationChallenge` / `verifyAuthenticationResponse`
+in `packages/resolver/src/proof-of-control.ts`, exposed over HTTP as
+`POST /1.0/auth/challenge` and `POST /1.0/auth/verify` — see
+`docs/method/did-stellar-method.md` §5. A nonce-signing challenge/response
+keyed off the DID's `blockchainAccountId`, as originally scoped here.
+
+Still open:
+- **No nonce-replay tracking.** Both the SDK and the HTTP API are
+  stateless — a signed challenge is valid (and replayable) until
+  `expiresAt`. A relying party that needs single-use guarantees must track
+  consumed `(did, nonce)` pairs itself.
+- **Raw-message signing only.** The signed payload is an arbitrary
+  domain-tagged byte string (`encodeChallenge`), not a Stellar
+  transaction. Wallets that only support signing real transactions (no
+  "sign this message" flow) can't participate — a SEP-10-style
+  transaction-shaped challenge would be the fallback for those, and isn't
+  implemented.
+- **G-address controllers only, in practice.** Verification calls
+  `Keypair.fromPublicKey(controller).verify(...)`, which only makes sense
+  for an Ed25519 account controller. A `C...`-controlled DID (a contract
+  as controller) has no single keypair to check a signature against, and
+  isn't handled by this flow.
 
 ## Production hardening
 

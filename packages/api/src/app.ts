@@ -3,6 +3,7 @@ import express, { type Express } from "express";
 import swaggerUi from "swagger-ui-express";
 import { resolveRouter } from "./routes/resolve.js";
 import { lifecycleRouter } from "./routes/lifecycle.js";
+import { authRouter } from "./routes/auth.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { openApiSpec } from "./openapi.js";
 
@@ -29,6 +30,7 @@ export function createApp(): Express {
 
   app.use(resolveRouter);
   app.use(lifecycleRouter);
+  app.use(authRouter);
 
   app.use(errorHandler);
 

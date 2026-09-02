@@ -163,6 +163,65 @@ export const openApiSpec = {
         },
       },
     },
+    "/1.0/auth/challenge": {
+      post: {
+        summary: "Issue a proof-of-control authentication challenge for a did:stellar identifier",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["did"],
+                properties: {
+                  did: { type: "string" },
+                  domain: {
+                    type: "string",
+                    description: "Optional relying-party identifier bound into the signed payload",
+                  },
+                  ttlSeconds: { type: "integer", description: "Challenge validity window. Defaults to 300." },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "{ did, nonce, issuedAt, expiresAt, domain? } — sign this and POST it to /1.0/auth/verify" },
+          "400": { description: "Malformed input" },
+        },
+      },
+    },
+    "/1.0/auth/verify": {
+      post: {
+        summary: "Verify a signed authentication challenge against the DID's current on-chain controller",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["did", "nonce", "issuedAt", "expiresAt", "signature"],
+                properties: {
+                  did: { type: "string" },
+                  nonce: { type: "string" },
+                  issuedAt: { type: "integer" },
+                  expiresAt: { type: "integer" },
+                  domain: { type: "string" },
+                  signature: { type: "string", description: "Base64 Ed25519 signature over the encoded challenge" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "{ verified: true, did, controller }" },
+          "400": { description: "Malformed input" },
+          "401": { description: "Challenge expired, or signature doesn't match the DID's controller" },
+          "404": { description: "DID does not exist" },
+          "410": { description: "DID is deactivated" },
+        },
+      },
+    },
     "/1.0/submit": {
       post: {
         summary: "Submit a signed transaction to the network",

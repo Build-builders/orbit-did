@@ -123,10 +123,47 @@ just with no usable verification material.
 
 ## 5. Proof of control protocol
 
-Out of scope for v0.1 — see `docs/internal/remaining-work.md`. Controller
-authorization for lifecycle *transactions* (register/update/transfer/
-deactivate) is handled by the Stellar transaction signature itself; there
-is no separate DID-level challenge/response protocol yet.
+Controller authorization for lifecycle *transactions* (register/update/
+transfer/deactivate) is handled by the Stellar transaction signature
+itself — no separate protocol is needed there. But a third party asking
+"prove you control `did:stellar:...`" out-of-band (a login flow, for
+example) needs something else, since there's no transaction to inspect.
+`@acta-team/orbit-did` implements this as a nonce-signing
+challenge/response, in `packages/resolver/src/proof-of-control.ts`:
+
+1. The relying party calls `createAuthenticationChallenge(did, { domain?,
+   ttlSeconds? })`, producing `{ did, nonce, issuedAt, expiresAt, domain? }`.
+   `nonce` is 32 random bytes (base64url); `domain` is an optional
+   relying-party identifier bound into the signed payload so a challenge
+   issued for one verifier can't be replayed against a different one.
+2. The relying party sends the challenge to whoever claims to control
+   `did`. That party signs `encodeChallenge(challenge)` — a fixed,
+   domain-separated byte encoding, *not* the JSON form — with the Ed25519
+   key behind the DID's controller address, and returns the base64
+   signature.
+3. The relying party calls `verifyAuthenticationResponse(challenge,
+   signature)`. This resolves `did` fresh (so it always checks the
+   *current* controller, not a cached one), rejects an expired/
+   not-yet-valid challenge, rejects a deactivated DID, and verifies the
+   signature against the resolved `blockchainAccountId`. It throws
+   `DidStellarError` for every failure mode — `challengeExpired`,
+   `invalidSignature`, `notFound`, `alreadyDeactivated` — never a silent
+   falsy result.
+
+`signAuthenticationChallenge(challenge, secret)` is provided as a reference
+signer for tests and example clients; a real wallet should sign through its
+own key-custody flow rather than handing a secret key to this SDK, the same
+way the lifecycle `prepare*`/`submit` functions never hold keys either.
+
+**Statelessness caveat:** neither the SDK nor the HTTP API track which
+nonces have been consumed — a signed challenge stays valid, and replayable,
+until `expiresAt`. A relying party that needs single-use guarantees (e.g.
+a login session) must record consumed `(did, nonce)` pairs in its own
+storage; this library only proves *who signed*, not *whether this is the
+first time*.
+
+The HTTP API exposes this as `POST /1.0/auth/challenge` and
+`POST /1.0/auth/verify` — see `docs/reference/api-reference.md`.
 
 ## 6. Normative test vectors
 
