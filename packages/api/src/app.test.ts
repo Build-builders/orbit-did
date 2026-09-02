@@ -31,6 +31,11 @@ describe("GET /health", () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: "ok" });
   });
+
+  it("allows cross-origin requests (no-auth, trust-minimized API)", async () => {
+    const res = await request(app).get("/health").set("Origin", "https://example.com");
+    expect(res.headers["access-control-allow-origin"]).toBe("*");
+  });
 });
 
 describe("GET /1.0/identifiers/:did", () => {
@@ -227,6 +232,18 @@ describe("POST /1.0/submit", () => {
     const res = await request(app).post("/1.0/submit").send({ signedXdr: "FAKEXDR", network: "testnet" });
 
     expect(res.status).toBe(500);
+  });
+});
+
+describe("malformed request body", () => {
+  it("400s instead of 500ing when the JSON body can't be parsed", async () => {
+    const res = await request(app)
+      .post("/1.0/register")
+      .set("Content-Type", "application/json")
+      .send("{not valid json");
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("invalidDid");
   });
 });
 
